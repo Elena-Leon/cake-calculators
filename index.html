@@ -913,6 +913,13 @@ const _buttonStyle=document.createElement('style');_buttonStyle.textContent='#st
 const _schemesTwoKilos=startShowSchemes;startShowSchemes=function(){_schemesTwoKilos();const w=Number(String($('startWeight').value).replace(',','.')),n=Number($('startTierCount').value);if(w!==2||n!==3)return;const host=$('startSchemes');if(fauxPrice()<=0){host.replaceChildren();$('startError').textContent='Для трёх ярусов при весе 2 кг нужны два фальшъяруса. Кондитер пока не указал их цену.';return}const grid=host.querySelector('.scheme-grid');if(!grid)return;[...grid.children].forEach((button,i)=>{if(![3,5,6].includes(i))button.remove()});};
 /* Для весов до 6 кг существующая схема предусматривает один настоящий ярус */
 const _schemesOneReal=startShowSchemes;startShowSchemes=function(){_schemesOneReal();const w=Number(String($('startWeight').value).replace(',','.')),n=Number($('startTierCount').value),host=$('startSchemes');if(!(w>=0.5&&w<=6)||n<2||(w===2&&n===3))return;if(fauxPrice()<=0){host.replaceChildren();$('startError').textContent='По текущей схеме для этого веса нужен один настоящий ярус и фальшъярусы. Кондитер пока не указал цену фальшъяруса.';return}const grid=host.querySelector('.scheme-grid');if(!grid)return;[...grid.children].forEach((button,i)=>{const scheme=startSchemeRows[i];if(!scheme||scheme.filter(f=>!f).length!==1)button.remove()})};
+/* Расчётный черновик по согласованным ориентировочным весам; пока не подключён к заказу. */
+const REFERENCE_TIERS=[{diameter:10,grams:1200},{diameter:15,grams:2320},{diameter:20,grams:4130},{diameter:25,grams:6460},{diameter:30,grams:9300},{diameter:35,grams:12650},{diameter:40,grams:16530}];
+function referenceTierCalculation(totalGrams,requested){
+ if(!Number.isInteger(totalGrams)||totalGrams<=0||!Number.isInteger(requested)||requested<1||requested>7)throw new Error('Укажите вес в целых граммах и количество ярусов от 1 до 7.');
+ for(let count=requested;count>1;count--){const bottom=REFERENCE_TIERS.slice(1,count).reverse();const used=bottom.reduce((sum,t)=>sum+t.grams,0),rest=totalGrams-used;if(rest>=700&&rest<=bottom[bottom.length-1].grams){return {tiers:[{diameter:10,grams:rest},...bottom.map(t=>({...t}))],faux:requested-count}}}
+ return {tiers:[{diameter:null,grams:totalGrams}],faux:requested-1}
+}
 if(typeof ready!=='undefined'&&ready){renderTiers(captureTiers())}
 if(typeof ready!=='undefined'&&ready){renderOrders()}
 if(typeof ready!=='undefined'&&ready){try{renderCatalogue()}catch(e){}}
