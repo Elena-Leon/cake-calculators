@@ -818,6 +818,29 @@ const _cT30=calculateTiers;calculateTiers=function(){
   $('tierResult').textContent=rows.map((x,i)=>x.faux?`Ярус ${i+1}: фальшярус/декор · не входит в вес · ${money(x.fp)}`:`Ярус ${i+1}: ${dimensionsText(sh,x.dims)} · высота ${num(x.h,1)} см → ${num(x.mass)} кг`).join('\n')+`\n\nИтого: ${num(total)} кг · заказ: ${num(target)} кг\n`+notes.join('\n');addFauxSum()
  }catch(e){$('tierResult').textContent=e.message}};
 function addFauxSum(){const el=$('tierResult');if(!el||!/Итого/.test(el.textContent)||!$('tierFields'))return;const ps=captureTiers().filter(t=>t.type==='faux').map(t=>Number(t.fp)||0);if(!ps.length)return;el.textContent=el.textContent.split('\n').filter(l=>!/^Фальшярусы:|^Фальшярусов:|Цену фальшяруса задайте|входит в стоимость торта\.$/.test(l)).join('\n').replace(/\s+$/,'')+`\nФальшярусы: ${ps.length} шт. = ${money(ps.reduce((a,b)=>a+b,0))} — прибавляется к итогу отдельной строкой, вне наценки.`}
+/* Калькулятор заказчика: наглядный выбор начинки и украшений */
+const _tierRenderVisual=tierRender;
+tierRender=function(){
+ _tierRenderVisual();
+ const box=$('tierList');if(!box||!tierBase)return;
+ const options=tierOpts();
+ box.querySelectorAll('select[id^="tierF"]').forEach((select,i)=>{
+  const details=document.createElement('details');details.className='fill-picker';
+  const summary=document.createElement('summary');summary.textContent=select.selectedOptions[0]?.textContent||'Выберите начинку';details.appendChild(summary);
+  const list=document.createElement('div');list.className='fill-options';
+  options.forEach((o,j)=>{const button=document.createElement('button');button.type='button';button.className='fill-option';
+   if(o.photo){const image=document.createElement('img');image.src=o.photo;image.alt='';button.appendChild(image)}
+   const text=document.createElement('span');text.textContent=o.name+' — '+money(o.price)+(o.faux?'/шт':'/кг');button.appendChild(text);
+   const show=()=>{const preview=$('fillPreview');if(!preview)return;const c=(catalogue||[]).find(x=>x.name===o.name)||{},r=(priceRows||[]).find(x=>x.name===o.name)||{};preview.replaceChildren();if(o.photo){const im=document.createElement('img');im.src=o.photo;im.alt=o.name;preview.appendChild(im)}const title=document.createElement('strong');title.textContent=o.name;preview.appendChild(title);const desc=document.createElement('p');desc.textContent=c.desc||r.desc||'Описание пока не добавлено.';preview.appendChild(desc);const price=document.createElement('small');price.textContent=money(o.price)+(o.faux?' / шт':' / кг');preview.appendChild(price)};
+   button.addEventListener('mouseenter',show);button.addEventListener('focus',show);button.addEventListener('click',()=>{show();tierSetFill(i,o.name)});list.appendChild(button)});
+  details.appendChild(list);select.hidden=true;select.insertAdjacentElement('afterend',details);
+ });
+ const sum=$('tierSum');if(sum){let preview=$('fillPreview');if(!preview){preview=document.createElement('div');preview.id='fillPreview';preview.className='fill-preview';sum.insertAdjacentElement('beforebegin',preview)}
+  let cake=$('cakeVisual');if(!cake){cake=document.createElement('div');cake.id='cakeVisual';cake.className='cake-visual';preview.insertAdjacentElement('beforebegin',cake)}cake.replaceChildren();
+  tierPlanCalc().forEach((p,i)=>{const row=document.createElement('div');row.className='visual-tier';row.style.width=(50+50*(i+1)/tierN)+'%';if(p.photo)row.style.backgroundImage='linear-gradient(0deg,rgba(35,12,27,.55),rgba(35,12,27,.12)),url('+JSON.stringify(p.photo)+')';const label=document.createElement('span');label.textContent=(i+1)+' ярус · '+p.name;row.appendChild(label);cake.appendChild(row)})}
+};
+const _selectVisual=selectCake;selectCake=function(id){_selectVisual(id);if(!selectedCake||dessertOnly)return;const extras=$('checkoutExtras');if(!extras)return;extras.querySelectorAll('input[id^="decorQty"]').forEach(input=>{const label=input.closest('label');if(!label||label.querySelector('.decor-toggle'))return;const check=document.createElement('input');check.type='checkbox';check.className='decor-toggle';check.checked=Number(input.value)>0;input.hidden=!check.checked;check.addEventListener('change',()=>{input.hidden=!check.checked;input.value=check.checked?'1':'0';updateCheckoutTotal()});label.insertBefore(check,label.firstChild)});const title=extras.querySelector('h3');if(title)title.textContent='Выберите украшения'};
+const visualStyle=document.createElement('style');visualStyle.textContent=`.fill-picker{position:relative;margin:5px 0 14px}.fill-picker summary{cursor:pointer;padding:12px;border:1px solid var(--line,#ddd);border-radius:10px}.fill-options{max-height:230px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:10px}.fill-option{display:flex;width:100%;gap:10px;align-items:center;text-align:left;margin:0;padding:8px;background:transparent;color:inherit;border:0;border-bottom:1px solid var(--line,#ddd)}.fill-option img{width:48px;height:48px;object-fit:cover;border-radius:7px}.fill-preview img{display:block;max-width:100%;max-height:150px;object-fit:cover;border-radius:10px}.fill-preview:not(:empty){padding:12px;margin-bottom:12px;border:1px solid var(--line,#ddd);border-radius:12px}.cake-visual{display:flex;flex-direction:column;align-items:center;margin:12px auto}.visual-tier{min-height:52px;background-color:#7e2a53;background-position:center;background-size:cover;border:2px solid #ecd0ec;border-radius:45% 45% 10px 10px;display:flex;align-items:center;justify-content:center;text-align:center;color:white;padding:5px}.visual-tier span{font-size:12px;text-shadow:0 1px 3px #000}.decor-toggle{width:auto!important;margin-right:8px}`;document.head.appendChild(visualStyle);
 if(typeof ready!=='undefined'&&ready){renderTiers(captureTiers())}
 if(typeof ready!=='undefined'&&ready){renderOrders()}
 if(typeof ready!=='undefined'&&ready){try{renderCatalogue()}catch(e){}}
