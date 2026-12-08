@@ -917,8 +917,16 @@ const _schemesOneReal=startShowSchemes;startShowSchemes=function(){_schemesOneRe
 const REFERENCE_TIERS=[{diameter:10,grams:1200},{diameter:15,grams:2320},{diameter:20,grams:4130},{diameter:25,grams:6460},{diameter:30,grams:9300},{diameter:35,grams:12650},{diameter:40,grams:16530}];
 function referenceTierCalculation(totalGrams,requested){
  if(!Number.isInteger(totalGrams)||totalGrams<=0||!Number.isInteger(requested)||requested<1||requested>7)throw new Error('Укажите вес в целых граммах и количество ярусов от 1 до 7.');
- for(let count=requested;count>1;count--){const bottom=REFERENCE_TIERS.slice(1,count).reverse();const used=bottom.reduce((sum,t)=>sum+t.grams,0),rest=totalGrams-used;if(rest>=700&&rest<=bottom[bottom.length-1].grams){return {tiers:[{diameter:10,grams:rest},...bottom.map(t=>({...t}))],faux:requested-count}}}
- return {tiers:[{diameter:null,grams:totalGrams}],faux:requested-1}
+ const T=REFERENCE_TIERS;
+ const diam=g=>{let i=0;while(i<T.length-1&&T[i+1].grams<=g)i++;return Math.round(T[i].diameter*Math.sqrt(g/T[i].grams))};
+ for(let m=Math.min(requested,7);m>=2;m--){
+  for(let b=m-1;b<T.length;b++){
+   const full=[];for(let k=0;k<m-1;k++)full.push(T[b-k]);
+   const used=full.reduce((s,t)=>s+t.grams,0),rest=totalGrams-used,below=full[full.length-1].grams;
+   if(rest>=700&&rest<=below)return{tiers:[{diameter:diam(rest),grams:rest},...full.slice().reverse().map(t=>({...t}))],faux:requested-m}
+  }
+ }
+ return{tiers:[{diameter:diam(totalGrams),grams:totalGrams}],faux:requested-1}
 }
 if(typeof ready!=='undefined'&&ready){renderTiers(captureTiers())}
 if(typeof ready!=='undefined'&&ready){renderOrders()}
