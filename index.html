@@ -9,7 +9,7 @@
 @media(max-width:720px){.price-table{min-width:0}.price-table thead{display:none}.price-table,.price-table tbody,.price-table tr,.price-table td{display:block;width:100%}.price-table tr{padding:10px;border-bottom:3px solid var(--line)}.price-table td{border:0;padding:4px 0}.price-table td::before{content:attr(data-label);display:block;font-size:12px;color:var(--muted)}.price-table td:first-child input{font-weight:700;font-size:17px}.price-table td:last-child::before{display:none}}
 .pick-list label{display:flex;gap:8px;align-items:center;padding:6px 0}
 .lightbox{position:fixed;inset:0;background:#000d;z-index:200;display:flex;align-items:center;justify-content:center}.lbscroll{max-width:100%;max-height:100%;overflow:auto;display:flex}.lbscroll img{max-width:96vw;max-height:90vh;margin:auto;cursor:zoom-in;border-radius:8px}.lbscroll img.big{max-width:none;max-height:none;width:220vmax;cursor:zoom-out}.lbclose{position:fixed;top:12px;right:12px}.lbhint{position:fixed;bottom:12px;color:#fff;font-size:13px;pointer-events:none}.cake img,.thumbs img{cursor:zoom-in}.cakedesc{white-space:pre-line;color:var(--muted);font-size:14px}.dategroup{margin:26px 0 0;padding-bottom:6px;border-bottom:2px solid var(--accent)}</style></head><body>
-<header><div class="top"><div><p class="eyebrow">Мастерская кондитера / v0.29.0</p><h1>Торт начинается<br>с точного расчёта.</h1></div><button id="theme" class="alt" onclick="toggleTheme()">Ночная тема</button></div>
+<header><div class="top"><div><p class="eyebrow">Мастерская кондитера / v0.30.0</p><h1>Торт начинается<br>с точного расчёта.</h1></div><button id="theme" class="alt" onclick="toggleTheme()">Ночная тема</button></div>
 <div class="rolebar"><span class="badge">Демонстрация двух сторон</span><button id="bakerRole" onclick="setRole('baker')">Кабинет кондитера</button><button class="alt" id="clientRole" onclick="setRole('client')">Глазами заказчика</button><span id="saveState" role="status">Загружаю сохранённые данные…</span></div><nav aria-label="Разделы"><button data-view="hub" aria-selected="true" onclick="showView('hub')">Хаб</button><button data-view="tools" aria-selected="false" onclick="showView('tools')">Калькуляторы</button><button data-view="price" aria-selected="false" onclick="showView('price')">Прайс</button><button data-view="recipes" aria-selected="false" onclick="showView('recipes')">Техкарты</button><button data-view="client" aria-selected="false" onclick="showView('client')">Заказчику</button><button data-view="catalogue" aria-selected="false" onclick="showView('catalogue')">Витрина</button><button data-view="orders" aria-selected="false" onclick="showView('orders')">Заявки</button><button data-view="access" aria-selected="false" onclick="showView('access')">Подписка</button></nav>
 <div class="notice">Прототип для тестирования. Карты, файлы, прайс и каталог хранятся в этом браузере. Нет входа, серверного хранилища, реальных оплат и уведомлений. Используйте учебные данные.</div></header>
 <main>
@@ -779,6 +779,46 @@ acc.querySelectorAll('details.pxCat').forEach(d=>d.addEventListener('toggle',e=>
 acc.querySelectorAll('details.pxIt').forEach(d=>d.addEventListener('toggle',e=>{if(e.target!==d)return;const i=Number(d.dataset.i);if(d.open){pxOpenItem=i;acc.querySelectorAll('details.pxIt').forEach(o=>{if(o!==d)o.open=false})}else if(pxOpenItem===i)pxOpenItem=null}))};
 const _rcp29=renderClientPrice;renderClientPrice=function(){_rcp29();const box=$('clientPrice');if(!box)return;box.querySelectorAll('tr').forEach(tr=>{const nm=tr.children[0]&&tr.children[0].textContent.trim(),r=priceRows.find(x=>x.show&&x.name.trim()===nm);if(r&&pxTwo(r)&&!r.twoOk&&tr.children[1])tr.children[1].querySelectorAll('small.muted').forEach(x=>{if(/^\s*·/.test(x.textContent)&&!x.querySelector('*'))x.remove()})})};
 renderPrice();if(typeof renderClientPrice==='function')renderClientPrice();
+// ===== v0.30.0: ярусы по схеме — выбранное число ярусов сохраняется, фальшярусы по выбору кондитера, цена каждого фальшяруса своя
+let schemeTouched=false,schemeLastN=0;
+function schemeReal(target){return target<=6?1:PRESETS.reduce((a,b)=>Math.abs(b[0]-target)<Math.abs(a[0]-target)?b:a)[1].length}
+function schemeRowsFor(target,r,sh){let D,H;if(target<=6){D=[16];H=[14]}else{const p=PRESETS.reduce((a,b)=>Math.abs(b[0]-target)<Math.abs(a[0]-target)?b:a);D=p[1].slice();H=p[2].slice()}
+ while(D.length<r){D.push(Math.max(6,D[D.length-1]-4));H.push(H[H.length-1])}
+ D=D.slice(0,r);H=H.slice(0,r);const vol=D.map((d,i)=>areaOf('round',d)*H[i]),tot=vol.reduce((a,b)=>a+b,0),sc=Math.sqrt(target*1000/(RHO*tot));
+ return D.map((d,i)=>({mass:target*vol[i]/tot,h:H[i],dims:dimensions(sh,areaOf('round',d)*sc*sc)})).reverse()}
+function schemeAutoTypes(n,target){const k=Math.min(n,schemeReal(target));return Array.from({length:n},(_,i)=>i<n-k?'faux':'cake')}
+function fpDefault(){return fauxPrice()>0?fauxPrice():''}
+function schemeFauxPrices(){return [...$('tierFields').children].map((r,i)=>Number($('t'+i+'fp')?.value)||0)}
+const _ct30=captureTiers;captureTiers=function(){const a=_ct30();return a.map((t,i)=>{t.fp=$('t'+i+'fp')?.value||'';return t})};
+function schemeTypeChanged(i){schemeTouched=true;const f=$('t'+i+'type').value==='faux';$('t'+i+'fpBox').hidden=!f;calculateTiers()}
+const _rt30=renderTiers;renderTiers=function(saved){
+ if(!schemeOn){_rt30(saved);const n=value('tierCount');for(let i=0;i<n;i++){const b=$('t'+i+'body');if(!b)continue;const o=$('t'+i+'type');o.options[1].textContent='Фальшярус / декор (без веса, цена ниже)';if(!$('t'+i+'fpBox')){b.insertAdjacentHTML('afterend',`<div id="t${i}fpBox" ${o.value==='faux'?'':'hidden'}><label for="t${i}fp">Цена фальшяруса, ₽ (вне наценки)</label><input id="t${i}fp" type="number" min="0" step="1" value="${escapeHTML((saved?.[i]?.fp)??fpDefault())}"></div>`)}o.setAttribute('onchange',`tierMode(${i});$('t${i}fpBox').hidden=this.value!=='faux'`)}return}
+ $('tierResult').textContent='';const n=value('tierCount'),target=Number($('targetWeight').value)||0;
+ if(n!==schemeLastN){schemeTouched=false;schemeLastN=n}
+ const types=schemeTouched&&saved&&saved.length===n?saved.map(t=>t.type):schemeAutoTypes(n,target);
+ $('tierFields').innerHTML='';
+ for(let i=0;i<n;i++){const t=saved?.[i]||{},f=types[i]==='faux',box=document.createElement('div');box.className='tier';
+  box.innerHTML=`<h3>Ярус ${i+1}${n>1&&i===0?' · верхний':n>1&&i===n-1?' · нижний':''}</h3><label for="t${i}type">Тип яруса</label><select id="t${i}type" onchange="schemeTypeChanged(${i})"><option value="cake">Торт (по схеме)</option><option value="faux">Фальшярус / декор (без веса)</option></select><div id="t${i}fpBox" ${f?'':'hidden'}><label for="t${i}fp">Цена фальшяруса, ₽ (вне наценки)</label><input id="t${i}fp" type="number" min="0" step="1" value="${escapeHTML(t.fp??fpDefault())}"></div>`;
+  $('tierFields').append(box);$('t'+i+'type').value=types[i]}};
+const _ts30=toggleScheme;toggleScheme=function(){const was=schemeOn;if(!was)manualTiers=captureTiers();schemeOn=!schemeOn;schemeTouched=false;schemeLastN=value('tierCount');
+ $('scheme').setAttribute('aria-pressed',String(schemeOn));$('schemeState').textContent=schemeOn?'Включено · автоматический подбор':'Выключено · свои параметры';$('tierCount').disabled=false;
+ $('tierHelp').textContent=schemeOn?'Ближайшая схема задаёт пропорции настоящих ярусов, размеры масштабируются до общего веса. Выбранное число ярусов сохраняется: лишние становятся фальшярусами.':'Для каждого яруса задайте вес или размеры. Один ярус можно вычислить из оставшегося веса.';
+ renderTiers(schemeOn?null:manualTiers);if(schemeOn)calculateTiers()};
+const _cT30=calculateTiers;calculateTiers=function(){
+ if(!schemeOn){_cT30();addFauxSum();return}
+ try{const target=value('targetWeight'),sh=$('tierShape').value;if(!positive(target,RHO))throw Error('Укажите положительный общий вес.');
+  const n=value('tierCount');if(!schemeTouched&&[...$('tierFields').children].length!==n||!$('t0type'))renderTiers(null);
+  if(!schemeTouched){const a=schemeAutoTypes(n,target);a.forEach((v,i)=>{if($('t'+i+'type')){$('t'+i+'type').value=v;$('t'+i+'fpBox').hidden=v!=='faux'}})}
+  const cap=captureTiers(),r=cap.filter(t=>t.type!=='faux').length,notes=[];
+  if(!r)throw Error('Нужен хотя бы один настоящий ярус. Переключите один из ярусов на «Торт».');
+  const real=schemeRowsFor(target,r,sh);let k=0;const rows=cap.map(t=>t.type==='faux'?{h:0,mass:0,dims:[],faux:true,fp:Number(t.fp)||0}:real[k++]);
+  notes.push('Размеры масштабированы под нужный вес; округлены только для показа.');
+  if(target>20)notes.push('Вес выше 20 кг: схема экстраполирована, требуется проверка конструкции.');
+  const total=rows.reduce((a,x)=>a+x.mass,0);
+  $('tierResult').textContent=rows.map((x,i)=>x.faux?`Ярус ${i+1}: фальшярус/декор · не входит в вес · ${money(x.fp)}`:`Ярус ${i+1}: ${dimensionsText(sh,x.dims)} · высота ${num(x.h,1)} см → ${num(x.mass)} кг`).join('\n')+`\n\nИтого: ${num(total)} кг · заказ: ${num(target)} кг\n`+notes.join('\n');addFauxSum()
+ }catch(e){$('tierResult').textContent=e.message}};
+function addFauxSum(){const el=$('tierResult');if(!el||!/Итого/.test(el.textContent)||!$('tierFields'))return;const ps=captureTiers().filter(t=>t.type==='faux').map(t=>Number(t.fp)||0);if(!ps.length)return;el.textContent=el.textContent.split('\n').filter(l=>!/^Фальшярусы:|^Фальшярусов:|Цену фальшяруса задайте|входит в стоимость торта\.$/.test(l)).join('\n').replace(/\s+$/,'')+`\nФальшярусы: ${ps.length} шт. = ${money(ps.reduce((a,b)=>a+b,0))} — прибавляется к итогу отдельной строкой, вне наценки.`}
+if(typeof ready!=='undefined'&&ready){renderTiers(captureTiers())}
 if(typeof ready!=='undefined'&&ready){renderOrders()}
 if(typeof ready!=='undefined'&&ready){try{renderCatalogue()}catch(e){}}
 if(typeof ready!=='undefined'&&ready){try{syncPriceDesserts()}catch(e){}renderDessertBox&&renderDessertBox()}
