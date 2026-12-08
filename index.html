@@ -928,6 +928,36 @@ function referenceTierCalculation(totalGrams,requested){
  }
  return{tiers:[{diameter:diam(totalGrams),grams:totalGrams}],faux:requested-1}
 }
+/* Подключение расчёта по таблице ярусов к странице заказчика */
+let refLayout=null,startLayouts=[];
+const _planOld=tierPlanCalc;tierPlanCalc=function(){const plan=_planOld();if(!refLayout||refLayout.length!==plan.length)return plan;if(!plan.every((p,i)=>(refLayout[i]===0)===!!p.faux))return plan;const sum=refLayout.reduce((a,g)=>a+g,0),w=guestWeight()>0?guestWeight():0;if(!(sum>0))return plan;return plan.map((p,i)=>{if(p.faux)return p;const sv=refLayout[i]/sum;return{...p,share:sv,weight:Math.round(w*sv*100)/100}})};
+startShowSchemes=function(){
+ const w=Number(String($('startWeight').value).replace(',','.')),n=Number($('startTierCount').value),error=$('startError'),host=$('startSchemes');
+ host.replaceChildren();
+ if(!(w>=0.5)){error.textContent='Укажите вес торта не меньше 0,5 кг.';return}
+ error.textContent='';startTierCount=n;
+ const r=referenceTierCalculation(Math.round(w*1000),n),f=r.faux;
+ if(f>0&&fauxPrice()<=0){error.textContent='Для этого веса и числа ярусов нужны фальшъярусы, а кондитер пока не указал их цену.';return}
+ startSchemeRows=[];startLayouts=[];
+ for(let k=0;k<=f;k++){
+  const layout=[...Array(k).fill(0),...r.tiers.map(t=>t.grams),...Array(f-k).fill(0)];
+  startLayouts.push(layout);startSchemeRows.push(layout.map(g=>g===0));
+ }
+ startSchemeRows.push(Array(n).fill(false));startLayouts.push(null);
+ const diam=[];for(let k=0;k<=f;k++)diam.push([...Array(k).fill(null),...r.tiers.map(t=>t.diameter),...Array(f-k).fill(null)]);
+ const title=document.createElement('h3');title.textContent='Выберите вариант';host.appendChild(title);
+ const grid=document.createElement('div');grid.className='scheme-grid';
+ startSchemeRows.forEach((arr,index)=>{
+  const btn=document.createElement('button');btn.type='button';btn.className='scheme-card alt';
+  const lay=startLayouts[index];
+  arr.forEach((fx,i)=>{const row=document.createElement('span');row.className='scheme-tier'+(fx?' scheme-faux':'');row.style.width=(50+50*(i+1)/n)+'%';
+   row.textContent=lay?(fx?'Фальшярус':'Ø '+diam[Math.min(index,diam.length-1)][i]+' см · '+num(Math.round(lay[i]/10)/100)+' кг'):'Ярус '+(i+1);btn.appendChild(row)});
+  if(!lay){btn.firstChild&&(btn.insertAdjacentHTML('afterbegin','<b>Свой вариант</b>'))}
+  const caption=document.createElement('small');caption.textContent='Перейти к настройке';btn.appendChild(caption);
+  btn.onclick=()=>startChooseScheme(index,w);grid.appendChild(btn)});
+ host.appendChild(grid)
+};
+const _chooseRef=startChooseScheme;startChooseScheme=function(index,w){refLayout=null;_chooseRef(index,w);if(!$('tierBox'))return;refLayout=startLayouts[index]||null;tierChanged()};
 if(typeof ready!=='undefined'&&ready){renderTiers(captureTiers())}
 if(typeof ready!=='undefined'&&ready){renderOrders()}
 if(typeof ready!=='undefined'&&ready){try{renderCatalogue()}catch(e){}}
