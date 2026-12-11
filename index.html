@@ -943,7 +943,7 @@ startShowSchemes=function(){
   const layout=[...Array(k).fill(0),...r.tiers.map(t=>t.grams),...Array(f-k).fill(0)];
   startLayouts.push(layout);startSchemeRows.push(layout.map(g=>g===0));
  }
- startSchemeRows.push(Array(n).fill(false));startLayouts.push(null);
+ /* Заказчик выбирает только готовые схемы. */
  const diam=[];for(let k=0;k<=f;k++)diam.push([...Array(k).fill(null),...r.tiers.map(t=>t.diameter),...Array(f-k).fill(null)]);
  const title=document.createElement('h3');title.textContent='Выберите вариант';host.appendChild(title);
  const grid=document.createElement('div');grid.className='scheme-grid';
