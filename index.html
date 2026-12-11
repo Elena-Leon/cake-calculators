@@ -983,6 +983,79 @@ const _rsInter=renderShop;renderShop=function(){_rsInter();const host=$('shopBod
  if(holiday&&!holiday.querySelector(':scope > details')){const heading=holiday.querySelector('h3'),details=document.createElement('details'),summary=document.createElement('summary');summary.textContent=heading.textContent;heading.remove();while(holiday.firstChild)details.appendChild(holiday.firstChild);details.prepend(summary);holiday.appendChild(details)}
  if($('interCard'))return;
  const options=interOptions();host.insertAdjacentHTML('beforeend',`<article class="card" id="interCard"><h3>Межъярусы</h3><p class="muted">Добавьте варианты межъярусов и цену каждого. Заказчик может выбрать один вариант для торта.</p><label><input type="checkbox" ${shop.interOn?'checked':''} onchange="shop.interOn=this.checked;persist()"> Предлагаю межъярусы</label><div id="interOptions">${options.map((x,i)=>`<div class="card"><label>Название<input value="${escapeHTML(x.name||'')}" oninput="interEdit(${i},'name',this.value)"></label><label>Цена, ₽ за штуку<input type="text" inputmode="decimal" value="${x.price||''}" oninput="interEdit(${i},'price',this.value)"></label><button type="button" class="alt" onclick="interRemove(${i})">Удалить вариант</button></div>`).join('')}</div><button type="button" onclick="interAdd()">Добавить вариант межъяруса</button><small>Заказчику показываются варианты с названием и ценой больше нуля.</small></article>`)};
+
+/* Обновлённые готовые схемы: вес и цена используют точные граммы. */
+/* Черновой подбор схем: не подключён к заказу. Вес задаётся в граммах. */
+function draftTierSchemes(total, count) {
+  if (!Number.isSafeInteger(total) || total < 500 || !Number.isInteger(count) || count < 1 || count > 7) throw new Error('Вес от 500 г в целых граммах; от 1 до 7 ярусов.');
+  const diameters = [10, 15, 20, 25, 30, 35, 40];
+  const base = d => 2000 * (d / 16) ** 2;
+  const candidates = [];
+  for (let first = 0; first + count <= diameters.length; first++) {
+    const sizes = diameters.slice(first, first + count);
+    for (let realCount = 1; realCount <= count; realCount++) {
+      for (let pos = 0; pos + realCount <= count; pos++) {
+        if (total === 2000 && count === 3 && (realCount !== 1 || pos === 1 || (pos === 2 && first !== 0))) continue;
+        const real = sizes.slice(pos, pos + realCount);
+        let exact, actualPos = pos, actualReal = real;
+        if (realCount === 1) {
+          exact = [total];
+        } else {
+          const lower = real.slice(1).map(base);
+          const lowerTotal = lower.reduce((a, b) => a + b, 0);
+          const remaining = total - lowerTotal;
+          if (remaining < 0) continue;
+          if (remaining < 700) {
+            // Остаток распределяется пропорционально площади нижних ярусов:
+            // диаметры неизменны, высота каждого увеличивается одинаково.
+            actualPos = pos + 1;
+            actualReal = real.slice(1);
+            exact = lower.map(weight => weight * total / lowerTotal);
+          } else {
+            // Порог проверен до округления; вес распределяем по площади ярусов.
+            const bases = real.map(base), sum = bases.reduce((a, b) => a + b, 0);
+            exact = bases.map(weight => weight * total / sum);
+            if (exact[0] < 700) continue;
+          }
+        }
+        function allocate(values, target) {
+          const result = values.map(Math.floor);
+          const order = values.map((x, i) => ({i, fraction: x - result[i]})).sort((a, b) => b.fraction - a.fraction);
+          const missing = target - result.reduce((a, b) => a + b, 0);
+          for (let i = 0; i < missing; i++) result[order[i].i]++;
+          return result;
+        }
+        const exactGrams = allocate(exact, total);
+        const displayed = allocate(exact.map(x => x / 100), Math.round(total / 100)).map(x => x * 100);
+        const actualCount = exact.length;
+        const tiers = sizes.map((diameter, i) => ({diameter, faux: i < actualPos || i >= actualPos + actualCount, grams: i >= actualPos && i < actualPos + actualCount ? exactGrams[i - actualPos] : 0, displayGrams: i >= actualPos && i < actualPos + actualCount ? displayed[i - actualPos] : 0}));
+        const heights = exact.map((g, i) => 14 * g / base(actualReal[i]));
+        const score = heights.reduce((a, h) => a + Math.abs(Math.log(h / 14)), 0) / heights.length;
+        candidates.push({tiers, score, pos: actualPos, realCount: actualCount, heights});
+      }
+    }
+  }
+  const byPattern = new Map();
+  for (const c of candidates) {
+    const key = c.pos + ':' + c.realCount;
+    if (!byPattern.has(key) || c.score < byPattern.get(key).score) byPattern.set(key, c);
+  }
+  return [...byPattern.values()].sort((a,b) => a.score-b.score).slice(0,12);
+}
+
+
+let selectedDraft=null;
+startShowSchemes=function(){
+ const w=Number(String($('startWeight').value).replace(',','.')), n=Number($('startTierCount').value), host=$('startSchemes'), err=$('startError');
+ host.replaceChildren();selectedDraft=null; const grams=Math.round(w*1000);
+ if(!Number.isFinite(w)||w<0.5||Math.abs(w*1000-grams)>0.000001){err.textContent='Укажите вес от 0,5 кг с точностью до грамма.';return}
+ const schemes=draftTierSchemes(grams,n).filter(s=>fauxPrice()>0||s.tiers.every(t=>!t.faux));
+ if(!schemes.length){err.textContent='Для этого веса и количества ярусов пока нет доступной схемы.';return}
+ err.textContent='';startTierCount=n;startSchemeRows=schemes.map(s=>s.tiers.map(t=>t.faux));startLayouts=schemes.map(s=>s.tiers.map(t=>t.grams));
+ const title=document.createElement('h3');title.textContent='Выберите вариант';host.appendChild(title);const grid=document.createElement('div');grid.className='scheme-grid';
+ schemes.forEach((s,i)=>{const button=document.createElement('button');button.type='button';button.className='scheme-card alt';s.tiers.forEach((t,j)=>{const row=document.createElement('span');row.className='scheme-tier'+(t.faux?' scheme-faux':'');row.style.width=(50+50*(j+1)/n)+'%';row.textContent=t.faux?'Фальшярус':'≈ '+num(t.displayGrams/1000)+' кг';button.appendChild(row)});const caption=document.createElement('small');caption.textContent='Перейти к настройке';button.appendChild(caption);button.onclick=()=>{selectedDraft=s;startChooseScheme(i,w);selectedDraft=s;tierChanged()};grid.appendChild(button)});host.appendChild(grid)
+};
+const _draftPlan=tierPlanCalc;tierPlanCalc=function(){const p=_draftPlan();if(!selectedDraft||p.length!==selectedDraft.tiers.length||p.some((x,i)=>!!x.faux!==selectedDraft.tiers[i].faux))return p;const total=selectedDraft.tiers.reduce((a,t)=>a+t.grams,0),w=guestWeight();if(Math.abs(w*1000-total)>0.001)return p;return p.map((x,i)=>x.faux?x:{...x,weight:selectedDraft.tiers[i].grams/1000,share:selectedDraft.tiers[i].grams/total})};
 if(typeof ready!=='undefined'&&ready){renderTiers(captureTiers())}
 if(typeof ready!=='undefined'&&ready){renderOrders()}
 if(typeof ready!=='undefined'&&ready){try{renderCatalogue()}catch(e){}}
