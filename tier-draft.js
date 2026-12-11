@@ -1,6 +1,6 @@
 /* Черновой подбор схем: не подключён к заказу. Вес задаётся в граммах. */
 function draftTierSchemes(total, count) {
-  if (!Number.isInteger(total) || total < 500 || total % 100 || !Number.isInteger(count) || count < 1 || count > 7) throw new Error('Вес от 0,5 кг с шагом 0,1 кг; от 1 до 7 ярусов.');
+  if (!Number.isSafeInteger(total) || total < 500 || !Number.isInteger(count) || count < 1 || count > 7) throw new Error('Вес от 500 г в целых граммах; от 1 до 7 ярусов.');
   const diameters = [10, 15, 20, 25, 30, 35, 40];
   const base = d => 2000 * (d / 16) ** 2;
   const candidates = [];
@@ -31,13 +31,17 @@ function draftTierSchemes(total, count) {
             if (exact[0] < 700) continue;
           }
         }
-        const rawUnits = exact.map(x => x / 100);
-        const units = rawUnits.map(Math.floor);
-        const add = total / 100 - units.reduce((a, b) => a + b, 0);
-        const order = rawUnits.map((x, i) => ({i, fraction: x - units[i]})).sort((a, b) => b.fraction - a.fraction);
-        for (let i = 0; i < add; i++) units[order[i].i]++;
+        function allocate(values, target) {
+          const result = values.map(Math.floor);
+          const order = values.map((x, i) => ({i, fraction: x - result[i]})).sort((a, b) => b.fraction - a.fraction);
+          const missing = target - result.reduce((a, b) => a + b, 0);
+          for (let i = 0; i < missing; i++) result[order[i].i]++;
+          return result;
+        }
+        const exactGrams = allocate(exact, total);
+        const displayed = allocate(exact.map(x => x / 100), Math.round(total / 100)).map(x => x * 100);
         const actualCount = exact.length;
-        const tiers = sizes.map((diameter, i) => ({diameter, faux: i < actualPos || i >= actualPos + actualCount, grams: i >= actualPos && i < actualPos + actualCount ? units[i - actualPos] * 100 : 0}));
+        const tiers = sizes.map((diameter, i) => ({diameter, faux: i < actualPos || i >= actualPos + actualCount, grams: i >= actualPos && i < actualPos + actualCount ? exactGrams[i - actualPos] : 0, displayGrams: i >= actualPos && i < actualPos + actualCount ? displayed[i - actualPos] : 0}));
         const heights = exact.map((g, i) => 14 * g / base(actualReal[i]));
         const score = heights.reduce((a, h) => a + Math.abs(Math.log(h / 14)), 0) / heights.length;
         candidates.push({tiers, score, pos: actualPos, realCount: actualCount, heights});
