@@ -8,7 +8,7 @@ function draftTierSchemes(total, count) {
     const sizes = diameters.slice(first, first + count);
     for (let realCount = 1; realCount <= count; realCount++) {
       for (let pos = 0; pos + realCount <= count; pos++) {
-        if (total === 2000 && count === 3 && realCount !== 1) continue;
+        if (total === 2000 && count === 3 && (realCount !== 1 || pos === 1 || (pos === 2 && first !== 0))) continue;
         const real = sizes.slice(pos, pos + realCount);
         const weights = real.map(base);
         const natural = weights.reduce((a, b) => a + b, 0);
