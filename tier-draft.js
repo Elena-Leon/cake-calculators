@@ -10,25 +10,35 @@ function draftTierSchemes(total, count) {
       for (let pos = 0; pos + realCount <= count; pos++) {
         if (total === 2000 && count === 3 && (realCount !== 1 || pos === 1 || (pos === 2 && first !== 0))) continue;
         const real = sizes.slice(pos, pos + realCount);
-        let exact;
+        let exact, actualPos = pos, actualReal = real;
         if (realCount === 1) {
           exact = [total];
         } else {
           const lower = real.slice(1).map(base);
-          const remaining = total - lower.reduce((a, b) => a + b, 0);
-          if (remaining < 700) continue;
-          exact = [remaining, ...lower];
-          if (exact[0] > exact[1]) continue;
+          const lowerTotal = lower.reduce((a, b) => a + b, 0);
+          const remaining = total - lowerTotal;
+          if (remaining < 0) continue;
+          if (remaining < 700) {
+            // Остаток распределяется пропорционально площади нижних ярусов:
+            // диаметры неизменны, высота каждого увеличивается одинаково.
+            actualPos = pos + 1;
+            actualReal = real.slice(1);
+            exact = lower.map(weight => weight * total / lowerTotal);
+          } else {
+            exact = [remaining, ...lower];
+            if (exact[0] > exact[1]) continue;
+          }
         }
         const rawUnits = exact.map(x => x / 100);
         const units = rawUnits.map(Math.floor);
         const add = total / 100 - units.reduce((a, b) => a + b, 0);
         const order = rawUnits.map((x, i) => ({i, fraction: x - units[i]})).sort((a, b) => b.fraction - a.fraction);
         for (let i = 0; i < add; i++) units[order[i].i]++;
-        const tiers = sizes.map((diameter, i) => ({diameter, faux: i < pos || i >= pos + realCount, grams: i >= pos && i < pos + realCount ? units[i - pos] * 100 : 0}));
-        const heights = exact.map((g, i) => 14 * g / base(real[i]));
+        const actualCount = exact.length;
+        const tiers = sizes.map((diameter, i) => ({diameter, faux: i < actualPos || i >= actualPos + actualCount, grams: i >= actualPos && i < actualPos + actualCount ? units[i - actualPos] * 100 : 0}));
+        const heights = exact.map((g, i) => 14 * g / base(actualReal[i]));
         const score = heights.reduce((a, h) => a + Math.abs(Math.log(h / 14)), 0) / heights.length;
-        candidates.push({tiers, score, pos, realCount, heights});
+        candidates.push({tiers, score, pos: actualPos, realCount: actualCount, heights});
       }
     }
   }
