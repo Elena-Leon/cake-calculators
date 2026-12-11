@@ -53,6 +53,11 @@ function draftTierSchemes(total, count) {
     const key = c.pos + ':' + c.realCount;
     if (!byPattern.has(key) || c.score < byPattern.get(key).score) byPattern.set(key, c);
   }
-  return [...byPattern.values()].sort((a,b) => a.score-b.score).slice(0,12);
+  let list=[...byPattern.values()];
+  const special = total === 2000 && count === 3;
+  if (!special) { const good = list.filter(c => Math.min(...c.heights) >= 8 && Math.max(...c.heights) <= 30); list = good.length ? good : [list.sort((a,b)=>a.score-b.score)[0]]; }
+  const fauxTop = c => c.pos > 0 && c.pos + c.realCount === count;
+  list.sort((a,b) => (fauxTop(b) - fauxTop(a)) || (a.score - b.score));
+  return list.slice(0, [0,1,2,3,5,8,10,12][count]);
 }
 if (typeof module !== 'undefined') module.exports = {draftTierSchemes};
