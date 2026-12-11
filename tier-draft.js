@@ -25,8 +25,10 @@ function draftTierSchemes(total, count) {
             actualReal = real.slice(1);
             exact = lower.map(weight => weight * total / lowerTotal);
           } else {
-            exact = [remaining, ...lower];
-            if (exact[0] > exact[1]) continue;
+            // Порог проверен до округления; вес распределяем по площади ярусов.
+            const bases = real.map(base), sum = bases.reduce((a, b) => a + b, 0);
+            exact = bases.map(weight => weight * total / sum);
+            if (exact[0] < 700) continue;
           }
         }
         const rawUnits = exact.map(x => x / 100);
